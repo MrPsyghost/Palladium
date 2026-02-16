@@ -1,7 +1,0 @@
-cpackage "neural.h"
-
-
-fn void test() {
-    print("Imported neural.h");
-    createNN();
-}

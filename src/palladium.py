@@ -63,26 +63,42 @@ with open(c_file, "w") as f:
 if debug:
     print("[COMP] Invoking GCC")
 
-if len(parser.cpackages) == 0:
-    result = subprocess.run(["gcc", c_file, "-lm", "-o", exe_file])
-else:
-    if getattr(sys, "frozen", False):
-        root = sys._MEIPASS
-    else:
-        root = os.path.dirname(__file__)
 
-    cpackages_dir = os.path.join(root, "cpackages")
-    cmd = ["gcc", c_file, f"-L{cpackages_dir}", f"-I{cpackages_dir}"]
-    for cp in parser.cpackages:
-        if not os.path.exists(os.path.join(cpackages_dir, f"lib{cp.name[:-2]}.a")):
-            raise Exception(f"lib{cp.name[:-2]}.a not found.")
-        cmd.append(f'-l{cp.name[:-2]}')
-    cmd.extend([
-        "-lm",
-        "-o",
-        exe_file,
-    ])
-    result = subprocess.run(cmd)
+if getattr(sys, "frozen", False):
+    root = sys._MEIPASS
+else:
+    root = os.path.dirname(__file__)
+
+cpackages_dir = os.path.join(root, "cpackages")
+
+cmd = [
+    "gcc",
+    c_file,
+]
+
+cmd.append(f"-I{cpackages_dir}")
+
+for ci in parser.cimports:
+    hdr_dir = os.path.dirname(os.path.abspath(ci.name))
+    if hdr_dir:
+        cmd.append(f"-I{hdr_dir}")
+
+if len(parser.cpackages) > 0:
+    cmd.append(f"-L{cpackages_dir}")
+
+for cp in parser.cpackages:
+    lib = f"lib{cp.name[:-2]}.a"
+    if not os.path.exists(os.path.join(cpackages_dir, lib)):
+        raise Exception(f"{lib} not found.")
+    cmd.append(f"-l{cp.name[:-2]}")
+
+cmd.extend([
+    "-lm",
+    "-o",
+    exe_file,
+])
+
+result = subprocess.run(cmd)
 
 
 if result.returncode != 0:

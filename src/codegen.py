@@ -14,6 +14,7 @@ class CodeGen:
     
     def gen(self, libs=[]):
         self.ast.cpackages = list(dict.fromkeys(self.ast.cpackages))
+        self.ast.cimports = list(dict.fromkeys(self.ast.cimports))
         if self.includeLibs:
             libsDefault = ['stdio', 'stdlib', 'stdbool']
             libsDefault.extend(libs)
@@ -23,6 +24,9 @@ class CodeGen:
             
             for cp in self.ast.cpackages:
                 self.emit(f'#include "{cp.name}"')
+            
+            for ci in self.ast.cimports:
+                self.emit(f'#include "{ci.name}"')
         
         for p in self.ast.packages:
             self.genPackage(p)

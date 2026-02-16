@@ -16,6 +16,7 @@ class Parser:
         self.scopes = []
         self.funcs = {}
         self.cpackages = []
+        self.cimports = []
         functions(self.funcs)
     
     def pushScope(self):
@@ -49,32 +50,41 @@ class Parser:
         cpackages = []
         packages = []
         imports = []
+        cimports = []
         funcs = []
 
         while self.cur.type != TokenType.EOF:
             if self.cur.type == TokenType.PACKAGE:
-                cpackages.append(self.parsePackage())
+                packages.append(self.parsePackage())
             elif self.cur.type == TokenType.CPACKAGE:
-                packages.append(self.parseCPackage())
+                cpackages.append(self.parseCPackage())
             elif self.cur.type == TokenType.IMPORT:
                 imports.append(self.parseImport())
             elif self.cur.type == TokenType.CIMPORT:
-                imports.append(self.parseCImport())
+                cimports.append(self.parseCImport())
             else:
                 funcs.append(self.parseFunction())
 
         self.popScope()
         
         cpackages.extend(self.cpackages)
+        cimports.extend(self.cimports)
 
         seen = set()
-        merged = []
+        pmerged = []
         for p in cpackages:
             if p.name not in seen:
                 seen.add(p.name)
-                merged.append(p)
+                pmerged.append(p)
 
-        return Program(merged, packages, imports, funcs)
+        seen = set()
+        imerged = []
+        for p in cimports:
+            if p.name not in seen:
+                seen.add(p.name)
+                imerged.append(p)
+
+        return Program(packages, imports, pmerged, imerged, funcs)
     
     def parseFunction(self) -> Function:
         self.eat(TokenType.FN)
@@ -302,8 +312,7 @@ class Parser:
             self.funcs[fname] = rettype
 
         cimpt = cImport(path, funcs)
-        self.cpackages.append(cimpt)
-
+        self.cimports.append(cimpt)
         return cimpt
 
     def parseVar(self) -> Var:

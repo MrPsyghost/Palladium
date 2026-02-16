@@ -214,11 +214,12 @@ class For:
         return f"For({self.var}, {self.start}, {self.stop}, {self.step}, {self.body})"
 
 class Program:
-    def __init__(self, cpackages: list[cPackage], packages: list[Package], imports: list[Import], funcs: list[Function]):
-        self.cpackages = cpackages
+    def __init__(self, packages: list[Package], imports: list[Import], cpackages: list[cPackage], cimports: list[cImport], funcs: list[Function]):
         self.packages = packages
         self.imports = imports
+        self.cpackages = cpackages
+        self.cimports = cimports
         self.funcs = funcs
     
     def __repr__(self):
-        return f"Program({self.cpackages}, {self.packages}, {self.imports}, {self.funcs})"
+        return f"Program({self.packages}, {self.imports}, {self.cpackages}, {self.cimports}, {self.funcs})"
