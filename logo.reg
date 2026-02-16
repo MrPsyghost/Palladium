@@ -1,0 +1,13 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CLASSES_ROOT\.pd]
+@="PalladiumFile"
+
+[HKEY_CLASSES_ROOT\PalladiumFile]
+@="Palladium Source File"
+
+[HKEY_CLASSES_ROOT\PalladiumFile\DefaultIcon]
+@="C:\\Path\\To\\pd.exe,0"
+
+[HKEY_CLASSES_ROOT\PalladiumFile\shell\open\command]
+@="\"C:\\Path\\To\\pd.exe\" \"%1\""

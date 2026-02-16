@@ -1,0 +1,423 @@
+import os, sys, re
+from tokens import *
+from lexer import Lexer
+
+class Parser:
+    def __init__(self, lexer: Lexer):
+        self.lex = lexer
+        self.cur = lexer.next()
+        self.scopes = []
+        self.funcs = {}
+    
+    def pushScope(self):
+        self.scopes.append({})
+
+    def popScope(self):
+        self.scopes.pop()
+
+    def declare(self, name, typ):
+        if name in self.scopes[-1]:
+            raise Exception(f"Redeclaration of '{name}'")
+        self.scopes[-1][name] = typ
+
+    def lookup(self, name):
+        for scope in reversed(self.scopes):
+            if name in scope:
+                return scope[name]
+        raise Exception(f"Undefined variable: {name}")
+    
+    def eat(self, t):
+        if self.cur.type != t: raise Exception(f"Expected {t}, got {self.cur.type}.")
+        self.cur = self.lex.next()
+    
+    def promote(self, a, b):
+        if TokenType.FLOAT in (a, b):
+            return TokenType.FLOAT
+        return TokenType.INT
+
+    def parse(self) -> Program:
+        self.pushScope()
+        cpackages = []
+        packages = []
+        imports = []
+        funcs = []
+
+        while self.cur.type != TokenType.EOF:
+            if self.cur.type == TokenType.CPACKAGE:
+                cpackages.append(self.parseCPackage())
+            elif self.cur.type == TokenType.PACKAGE:
+                packages.append(self.parsePackage())
+            elif self.cur.type == TokenType.IMPORT:
+                imports.append(self.parseImport())
+            else:
+                funcs.append(self.parseFunction())
+        
+        self.popScope()
+        return Program(cpackages, packages, imports, funcs)
+    
+    def parseFunction(self) -> Function:
+        self.eat(TokenType.FN)
+        
+        if self.cur.value == 'main':
+            rettype = TokenType.INT
+        else:
+            rettype = self.cur.type
+            self.eat(rettype)
+
+        name = self.cur.value
+        self.eat(TokenType.IDENT)
+
+        self.funcs[name] = rettype
+
+        self.eat(TokenType.LPARA)
+
+        params = []
+        self.pushScope()
+        if self.cur.type != TokenType.RPARA:
+            while True:
+                typ = self.cur.type
+                self.eat(typ)
+
+                pname = self.cur.value
+                self.eat(TokenType.IDENT)
+
+                params.append(Parameter(typ, pname))
+                self.declare(pname, typ)
+
+                if self.cur.type != TokenType.COMMA:
+                    break
+                self.eat(TokenType.COMMA)
+        
+        self.eat(TokenType.RPARA)
+        self.eat(TokenType.LBRACE)
+
+        body = []
+        self.pushScope()
+        while self.cur.type != TokenType.RBRACE: body.append(self.parseStatement())
+
+        self.popScope()
+        self.eat(TokenType.RBRACE)
+        self.popScope()
+
+        return Function(name, rettype, params, body)
+    
+    def parseStatement(self):
+        if self.cur.type in (TokenType.INT,
+                             TokenType.FLOAT,
+                             TokenType.STR,
+                             TokenType.BOOL,
+                             TokenType.VOID):
+            return self.parseVar()
+
+        if self.cur.type == TokenType.IDENT:
+            name = self.cur.value
+            self.eat(TokenType.IDENT)
+
+            if self.cur.type == TokenType.LPARA:
+                call = self.finishCall(name)
+                self.eat(TokenType.SEMI)
+                return call
+            
+            elif self.cur.type == TokenType.EQ:
+                self.eat(TokenType.EQ)
+                value = self.parseExpr()
+                self.eat(TokenType.SEMI)
+                return Assign(name, value)
+
+        if self.cur.type == TokenType.RETURN:
+            return self.parseReturn()
+
+        if self.cur.type == TokenType.IF:
+            return self.parseIf()
+
+        if self.cur.type == TokenType.PRINT:
+            return self.parsePrint()
+        
+        if self.cur.type == TokenType.WHILE:
+            return self.parseWhile()
+        
+        # if self.cur.type == TokenType.FOR:
+        #     return self.parseFor()
+        
+        raise Exception(f"Unknown statement: {self.cur.value}")
+    
+    def parseCPackage(self) -> cPackage:
+        self.eat(TokenType.CPACKAGE)
+        name = self.cur.value
+        self.eat(TokenType.STR)
+        
+        if getattr(sys, "frozen", False):
+            root = sys._MEIPASS
+        else:
+            root = os.path.dirname(__file__)
+
+        path = os.path.join(root, "cpackages", name + ".h")
+
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"cPackage '{name}.h' not found.")
+    
+        with open(path) as f:
+            src = f.read()
+        
+        funcs = re.findall(
+            r'\b([A-Za-z_][A-Za-z0-9_]*)\s*\([^;]*\)\s*;',
+            src
+        )
+
+        for fn in funcs:
+            if fn == "main":
+                raise SyntaxError("main() not allowed in cPackages")
+
+            self.funcs[fn] = TokenType.FLOAT
+
+        return cPackage(name, funcs)
+    
+    def parsePackage(self) -> Package:
+        self.eat(TokenType.PACKAGE)
+        name = self.cur.value
+        self.eat(TokenType.IDENT)
+
+        if getattr(sys, "frozen", False):
+            root = sys._MEIPASS
+        else:
+            root = os.path.dirname(__file__)
+
+        path = os.path.join(root, "packages", name + ".pd")
+
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"Package '{name}' not found.")
+        
+        with open(path) as f:
+            src = f.read()
+        
+        lexer = Lexer(src)
+        parser = Parser(lexer)
+        ast = parser.parse()
+
+        for fn in parser.funcs:
+            if fn == "main":
+                raise SyntaxError("main() is not allowed in packages.")
+            self.funcs[fn] = parser.funcs[fn]
+
+        return Package(ast)
+    
+    def parseImport(self) -> Import:
+        self.eat(TokenType.IMPORT)
+        path = self.cur.value
+        self.eat(TokenType.STR)
+        self.eat(TokenType.SEMI)
+
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"Module '{path}' not found.")
+        
+        with open(path) as f:
+            src = f.read()
+        
+        lexer = Lexer(src)
+        parser = Parser(lexer)
+        ast = parser.parse()
+
+        for fn in parser.funcs:
+            if fn == "main":
+                raise SyntaxError("main() is not allowed in imported modules.")
+            self.funcs[fn] = parser.funcs[fn]
+
+        return Import(path, ast)
+
+    def parseVar(self) -> Var:
+        typ = self.cur.type
+        self.eat(typ)
+
+        name = self.cur.value
+        self.eat(TokenType.IDENT)
+
+        self.declare(name, typ)
+
+        if self.cur.type == TokenType.EQ:
+            self.eat(TokenType.EQ)
+            value = self.parseExpr()
+            self.eat(TokenType.SEMI)
+            return Var(typ, name, value)
+
+        self.eat(TokenType.SEMI)
+        return Var(typ, name, None)
+    
+    def parseAssign(self) -> Assign:
+        name = self.cur.value
+        self.eat(TokenType.IDENT)
+
+        value = None
+
+        if self.cur.type == TokenType.EQ:
+            self.eat(TokenType.EQ)
+
+            value = self.parseExpr()
+
+        self.eat(TokenType.SEMI)
+        return Assign(name, value)
+    
+    def parseReturn(self):
+        self.eat(TokenType.RETURN)
+
+        value = None
+
+        if self.cur.type != TokenType.SEMI:
+            value = self.parseExpr()
+
+        self.eat(TokenType.SEMI)
+
+        return Return(value)
+    
+    def parseIf(self):
+        self.eat(TokenType.IF)
+        self.eat(TokenType.LPARA)
+
+        cond = self.parseExpr()
+
+        self.eat(TokenType.RPARA)
+        self.eat(TokenType.LBRACE)
+
+        body = []
+        while self.cur.type != TokenType.RBRACE:
+            body.append(self.parseStatement())
+        
+        self.eat(TokenType.RBRACE)
+
+        elsebody = None
+        if self.cur.type == TokenType.ELSE:
+            self.eat(TokenType.ELSE)
+            self.eat(TokenType.LBRACE)
+            elsebody = []
+            while self.cur.type != TokenType.RBRACE:
+                elsebody.append(self.parseStatement())
+            self.eat(TokenType.RBRACE)
+
+        return If(cond, body, elsebody)
+    
+    def parsePrint(self):
+        self.eat(TokenType.PRINT)
+        self.eat(TokenType.LPARA)
+        e = self.parseExpr()
+        self.eat(TokenType.RPARA)
+        self.eat(TokenType.SEMI)
+        return Print(e)
+    
+    def parseWhile(self):
+        self.eat(TokenType.WHILE)
+        self.eat(TokenType.LPARA)
+        
+        cond = self.parseExpr()
+
+        self.eat(TokenType.RPARA)
+        self.eat(TokenType.LBRACE)
+
+        body = []
+        while self.cur.type != TokenType.RBRACE:
+            body.append(self.parseStatement())
+
+        self.eat(TokenType.RBRACE)
+        return While(cond, body)
+    
+    # def parseFor(self):
+    #     self.eat(TokenType.FOR)
+    #     self.eat(TokenType.LPARA)
+        
+    #     var = self.cur.value
+        
+    #     self.eat(TokenType.SEMI)
+
+    #     start = self.cur.value
+
+    #     self.eat(TokenType.SEMI)
+
+    #     stop = self.cur.value
+
+    #     self.eat(TokenType.SEMI)
+
+    #     step = self.cur.value
+
+    #     self.eat(TokenType.RPARA)
+    #     self.eat(TokenType.LBRACE)
+
+    #     body = []
+    #     while self.cur.type != TokenType.RBRACE:
+    #         body.append(self.parseStatement())
+
+    #     self.eat(TokenType.RBRACE)
+    #     return For(var, start, stop, step, body)
+    
+    def parseExpr(self) -> Binary:
+        return self.parseComparison()
+    
+    def parseComparison(self) -> Binary:
+        node = self.parseTerm()
+
+        while self.cur.type in (TokenType.G, TokenType.S,
+                                TokenType.GE, TokenType.SE,
+                                TokenType.EE, TokenType.NE):
+            op = self.cur.type
+            self.eat(op)
+            right = self.parseTerm()
+            node = Binary(node, op, right, self.promote(node.typ, right.typ))
+        
+        return node
+    
+    def parseTerm(self) -> Binary:
+        node = self.parseFactor()
+
+        while self.cur.type in (TokenType.PLUS, TokenType.MINUS):
+            op = self.cur.type
+            self.eat(op)
+            right = self.parseFactor()
+            node = Binary(node, op, right, self.promote(node.typ, right.typ))
+        
+        return node
+    
+    def parseFactor(self) -> Binary:
+        node = self.parsePrimary()
+
+        while self.cur.type in (TokenType.ASTERISK, TokenType.SLASH, TokenType.DASTERISK, TokenType.MOD):
+            op = self.cur.type
+            self.eat(op)
+            right = self.parsePrimary()
+            node = Binary(node, op, right, self.promote(node.typ, right.typ))
+        
+        return node
+    
+    def parsePrimary(self):
+        if self.cur.type in (TokenType.INT, TokenType.FLOAT, TokenType.STR, TokenType.BOOL):
+            v = self.cur.value
+            t = self.cur.type
+            self.eat(self.cur.type)
+            return Literal(v, t)
+
+        if self.cur.type == TokenType.IDENT:
+            name = self.cur.value
+            self.eat(TokenType.IDENT)
+
+            if self.cur.type == TokenType.LPARA:
+                return self.finishCall(name)
+
+            return Identifier(name, self.lookup(name))
+        
+        if self.cur.type == TokenType.LPARA:
+            self.eat(TokenType.LPARA)
+            e = self.parseExpr()
+            self.eat(TokenType.RPARA)
+            return e
+        
+        raise Exception(f"Invalid expression: {self.cur.value}")
+    
+    def finishCall(self, name):
+        self.eat(TokenType.LPARA)
+        args = []
+
+        if self.cur.type != TokenType.RPARA:
+            while True:
+                args.append(self.parseExpr())
+                if self.cur.type != TokenType.COMMA:
+                    break
+                self.eat(TokenType.COMMA)
+        
+        self.eat(TokenType.RPARA)
+        return Call(name, args, self.funcs[name])
