@@ -69,16 +69,6 @@ class Token:
         self.value = v
 
 
-class Program:
-    def __init__(self, cpackages, packages, imports, funcs):
-        self.cpackages = cpackages
-        self.packages = packages
-        self.imports = imports
-        self.funcs = funcs
-    
-    def __repr__(self):
-        return f"Program({self.cpackages}, {self.packages}, {self.imports}, {self.funcs})"
-
 class Function:
     def __init__(self, name, rettype, params, body):
         self.name = name
@@ -213,3 +203,13 @@ class For:
     
     def __repr__(self):
         return f"For({self.var}, {self.start}, {self.stop}, {self.step}, {self.body})"
+
+class Program:
+    def __init__(self, cpackages: list[cPackage], packages: list[Package], imports: list[Import], funcs: list[Function]):
+        self.cpackages = cpackages
+        self.packages = packages
+        self.imports = imports
+        self.funcs = funcs
+    
+    def __repr__(self):
+        return f"Program({self.cpackages}, {self.packages}, {self.imports}, {self.funcs})"

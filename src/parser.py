@@ -3,6 +3,12 @@ from tokens import *
 from lexer import Lexer
 from mathFuncs import functions
 
+def root():
+    if getattr(sys, "frozen", False):
+        return sys._MEIPASS
+    else:
+        return os.path.dirname(__file__)
+
 class Parser:
     def __init__(self, lexer: Lexer):
         self.lex = lexer
@@ -150,13 +156,8 @@ class Parser:
         if not name.endswith('.h'):
             raise SyntaxError('cPackage name should end with \'.h\'.')
         self.eat(TokenType.STR)
-        
-        if getattr(sys, "frozen", False):
-            root = sys._MEIPASS
-        else:
-            root = os.path.dirname(__file__)
 
-        path = os.path.join(root, "cpackages", name)
+        path = os.path.join(root(), "cpackages", name)
 
         if not os.path.exists(path):
             raise FileNotFoundError(f"cPackage '{name}' not found.")
@@ -184,12 +185,7 @@ class Parser:
         name = self.cur.value
         self.eat(TokenType.IDENT)
 
-        if getattr(sys, "frozen", False):
-            root = sys._MEIPASS
-        else:
-            root = os.path.dirname(__file__)
-
-        path = os.path.join(root, "packages", name + ".pd")
+        path = os.path.join(root(), "packages", name + ".pd")
 
         if not os.path.exists(path):
             raise FileNotFoundError(f"Package '{name}' not found.")

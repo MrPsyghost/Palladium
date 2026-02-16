@@ -1,6 +1,5 @@
+import os
 from tokens import *
-from lexer import Lexer
-from parser import Parser
 
 class CodeGen:
     def __init__(self, ast: Program, includeLibs=True):
@@ -19,6 +18,9 @@ class CodeGen:
 
             for lib in libsDefault:
                 self.emit(f"#include <{lib}.h>")
+            
+            for cp in self.ast.cpackages:
+                self.emit(f'#include "{cp.name}"')
         
         for p in self.ast.packages:
             self.genPackage(p)
