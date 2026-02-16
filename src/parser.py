@@ -52,17 +52,29 @@ class Parser:
         funcs = []
 
         while self.cur.type != TokenType.EOF:
-            if self.cur.type == TokenType.CPACKAGE:
-                cpackages.append(self.parseCPackage())
-            elif self.cur.type == TokenType.PACKAGE:
-                packages.append(self.parsePackage())
+            if self.cur.type == TokenType.PACKAGE:
+                cpackages.append(self.parsePackage())
+            elif self.cur.type == TokenType.CPACKAGE:
+                packages.append(self.parseCPackage())
             elif self.cur.type == TokenType.IMPORT:
                 imports.append(self.parseImport())
+            elif self.cur.type == TokenType.CIMPORT:
+                imports.append(self.parseCImport())
             else:
                 funcs.append(self.parseFunction())
 
         self.popScope()
-        return Program(cpackages, packages, imports, funcs)
+        
+        cpackages.extend(self.cpackages)
+
+        seen = set()
+        merged = []
+        for p in cpackages:
+            if p.name not in seen:
+                seen.add(p.name)
+                merged.append(p)
+
+        return Program(merged, packages, imports, funcs)
     
     def parseFunction(self) -> Function:
         self.eat(TokenType.FN)
@@ -150,36 +162,6 @@ class Parser:
         
         raise Exception(f"Unknown statement: {self.cur.value}")
     
-    def parseCPackage(self) -> cPackage:
-        self.eat(TokenType.CPACKAGE)
-        name = self.cur.value
-        if not name.endswith('.h'):
-            raise SyntaxError('cPackage name should end with \'.h\'.')
-        self.eat(TokenType.STR)
-
-        path = os.path.join(root(), "cpackages", name)
-
-        if not os.path.exists(path):
-            raise FileNotFoundError(f"cPackage '{name}' not found.")
-    
-        with open(path) as f:
-            src = f.read()
-        
-        funcs = re.findall(
-            r'\b([A-Za-z_][A-Za-z0-9_]*)\s*\([^;]*\)\s*;',
-            src
-        )
-
-        for fn in funcs:
-            if fn == "main":
-                raise SyntaxError("main() not allowed in cPackages")
-
-            self.funcs[fn] = TokenType.FLOAT
-        
-        self.cpackages.append(name)
-        
-        return cPackage(name, funcs)
-    
     def parsePackage(self) -> Package:
         self.eat(TokenType.PACKAGE)
         name = self.cur.value
@@ -195,7 +177,11 @@ class Parser:
         
         lexer = Lexer(src)
         parser = Parser(lexer)
+        parser.funcs = self.funcs.copy()
         ast = parser.parse()
+
+        self.funcs.update(parser.funcs)
+        self.cpackages.extend(parser.cpackages)
 
         for fn in parser.funcs:
             if fn == "main":
@@ -203,6 +189,53 @@ class Parser:
             self.funcs[fn] = parser.funcs[fn]
 
         return Package(ast)
+    
+    def parseCPackage(self) -> cPackage:
+        self.eat(TokenType.CPACKAGE)
+        name = self.cur.value
+
+        if not name.endswith('.h'):
+            raise SyntaxError("cPackage must point to a .h file.")
+        
+        self.eat(TokenType.STR)
+
+        pathHeader = os.path.join(root(), "cpackages", name)
+        pathLib = os.path.join(root(), "cpackages", 'lib' + name[:-1] + 'a')
+        
+        if not os.path.exists(pathHeader):
+            raise FileNotFoundError(f"cPackage '{name}' not found.")
+        if not os.path.exists(pathLib):
+            raise FileNotFoundError(f"cPackage '{'lib' + name[:-1] + 'a'}' not found.")
+
+        with open(pathHeader) as f:
+            src = f.read()
+        
+        prototypes = re.findall(
+            r'([A-Za-z_][A-Za-z0-9_\s\*]+?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*;',
+            src
+        )
+
+        funcs = {}
+
+        for ret, fname, args in prototypes:
+            if fname == "main":
+                raise SyntaxError("main() not allowed in cPackages")
+
+            argc = 0
+            if args.strip() and args.strip() != "void":
+                argc = len([a for a in args.split(",") if a.strip()])
+
+            if ret.strip().startswith("void"):
+                rettype = TokenType.VOID
+            else:
+                rettype = TokenType.FLOAT
+
+            funcs[fname] = (rettype, argc)
+            self.funcs[fname] = rettype
+        
+        pkg = cPackage(name, funcs)
+        self.cpackages.append(pkg)
+        return pkg
     
     def parseImport(self) -> Import:
         self.eat(TokenType.IMPORT)
@@ -218,7 +251,10 @@ class Parser:
         
         lexer = Lexer(src)
         parser = Parser(lexer)
+        parser.funcs = self.funcs.copy()
         ast = parser.parse()
+
+        self.cpackages.extend(parser.cpackages)
 
         for fn in parser.funcs:
             if fn == "main":
@@ -226,6 +262,49 @@ class Parser:
             self.funcs[fn] = parser.funcs[fn]
 
         return Import(path, ast)
+
+    def parseCImport(self) -> cImport:
+        self.eat(TokenType.CIMPORT)
+
+        path = self.cur.value
+        self.eat(TokenType.STR)
+
+        if not path.endswith(".h"):
+            raise SyntaxError("cImport must point to a .h file.")
+
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"cImport '{path}' not found.")
+
+        with open(path) as f:
+            src = f.read()
+
+        prototypes = re.findall(
+            r'([A-Za-z_][A-Za-z0-9_\s\*]+?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)\s*;',
+            src
+        )
+
+        funcs = {}
+
+        for ret, fname, args in prototypes:
+            if fname == "main":
+                raise SyntaxError("main() not allowed in cImport.")
+
+            argc = 0
+            if args.strip() and args.strip() != "void":
+                argc = len([a for a in args.split(",") if a.strip()])
+
+            if ret.strip().startswith("void"):
+                rettype = TokenType.VOID
+            else:
+                rettype = TokenType.FLOAT
+
+            funcs[fname] = (rettype, argc)
+            self.funcs[fname] = rettype
+
+        cimpt = cImport(path, funcs)
+        self.cpackages.append(cimpt)
+
+        return cimpt
 
     def parseVar(self) -> Var:
         typ = self.cur.type
@@ -412,6 +491,8 @@ class Parser:
         raise Exception(f"Invalid expression: {self.cur.value}")
     
     def finishCall(self, name):
+        if name not in self.funcs:
+            raise Exception(f"Undefined function: {name}")
         self.eat(TokenType.LPARA)
         args = []
 

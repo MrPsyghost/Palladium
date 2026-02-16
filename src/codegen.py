@@ -1,5 +1,6 @@
-import os
 from tokens import *
+from lexer import Lexer
+from parser import Parser
 
 class CodeGen:
     def __init__(self, ast: Program, includeLibs=True):
@@ -12,6 +13,7 @@ class CodeGen:
         self.lines.append("\t" * self.indent + s)
     
     def gen(self, libs=[]):
+        self.ast.cpackages = list(dict.fromkeys(self.ast.cpackages))
         if self.includeLibs:
             libsDefault = ['stdio', 'stdlib', 'stdbool']
             libsDefault.extend(libs)
@@ -84,11 +86,15 @@ class CodeGen:
             self.emit(f"{stmt.name} = {self.genExpr(stmt.value)};")
         
         elif isinstance(stmt, Return):
-            self.emit(f"return {self.genExpr(stmt.value)};")
+            if stmt.value:
+                self.emit(f"return {self.genExpr(stmt.value)};")
+            else:
+                self.emit("return;")
         
         elif isinstance(stmt, Print):
             if isinstance(stmt.expr, Literal) and stmt.expr.typ == TokenType.STR:
-                self.emit(f'printf("{stmt.expr.value}");')
+                safe = stmt.expr.value.replace("%", "%%")
+                self.emit(f'printf("{safe}");')
             else:
                 self.emit(f'printf("{self.printPH(stmt.expr.typ)}", {self.genExpr(stmt.expr)});')
         

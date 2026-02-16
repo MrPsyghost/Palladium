@@ -58,6 +58,7 @@ class TokenType(Enum):
     PACKAGE = auto()
     IMPORT = auto()
     CPACKAGE = auto()
+    CIMPORT = auto()
 
     WHILE = auto()
     FOR = auto()
@@ -101,6 +102,14 @@ class Import:
     
     def __repr__(self):
         return f"Import({self.path}, {self.ast})"
+
+class cImport:
+    def __init__(self, name, funcs):
+        self.name = name
+        self.funcs = funcs
+    
+    def __repr__(self):
+        return f"cImport({self.name}, {self.funcs})"
 
 class If:
     def __init__(self, cond, body, elsebody=None):

@@ -104,6 +104,7 @@ class Lexer:
             'package'  : TokenType.PACKAGE,
             'import'   : TokenType.IMPORT,
             'cpackage' : TokenType.CPACKAGE,
+            'cimport'  : TokenType.CIMPORT,
             'void'     : TokenType.VOID,
             'int'      : TokenType.INT,
             'float'    : TokenType.FLOAT,
