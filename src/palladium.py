@@ -63,7 +63,27 @@ with open(c_file, "w") as f:
 if debug:
     print("[COMP] Invoking GCC")
 
-result = subprocess.run(["gcc", c_file, "-o", exe_file, "-lm"])
+if len(parser.cpackages) == 0:
+    result = subprocess.run(["gcc", c_file, "-lm", "-o", exe_file])
+else:
+    if getattr(sys, "frozen", False):
+        root = sys._MEIPASS
+    else:
+        root = os.path.dirname(__file__)
+
+    cpackages_dir = os.path.join(root, "cpackages")
+    cmd = ["gcc", c_file, f"-L{cpackages_dir}"]
+    for cp in parser.cpackages:
+        if not os.path.exists(os.path.join(cpackages_dir, f"lib{cp[:-2]}.a")):
+            raise Exception(f"lib{cp[:-2]}.a not found.")
+        cmd.append(f'-l{cp[:-2]}')
+    cmd.extend([
+        "-lm",
+        "-o",
+        exe_file,
+    ])
+    result = subprocess.run(cmd)
+
 
 if result.returncode != 0:
     print("[ERROR] GCC failed")

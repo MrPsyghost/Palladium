@@ -1,6 +1,7 @@
 import os, sys, re
 from tokens import *
 from lexer import Lexer
+from mathFuncs import functions
 
 class Parser:
     def __init__(self, lexer: Lexer):
@@ -8,6 +9,8 @@ class Parser:
         self.cur = lexer.next()
         self.scopes = []
         self.funcs = {}
+        self.cpackages = []
+        functions(self.funcs)
     
     def pushScope(self):
         self.scopes.append({})
@@ -51,7 +54,7 @@ class Parser:
                 imports.append(self.parseImport())
             else:
                 funcs.append(self.parseFunction())
-        
+
         self.popScope()
         return Program(cpackages, packages, imports, funcs)
     
@@ -144,6 +147,8 @@ class Parser:
     def parseCPackage(self) -> cPackage:
         self.eat(TokenType.CPACKAGE)
         name = self.cur.value
+        if not name.endswith('.h'):
+            raise SyntaxError('cPackage name should end with \'.h\'.')
         self.eat(TokenType.STR)
         
         if getattr(sys, "frozen", False):
@@ -151,10 +156,10 @@ class Parser:
         else:
             root = os.path.dirname(__file__)
 
-        path = os.path.join(root, "cpackages", name + ".h")
+        path = os.path.join(root, "cpackages", name)
 
         if not os.path.exists(path):
-            raise FileNotFoundError(f"cPackage '{name}.h' not found.")
+            raise FileNotFoundError(f"cPackage '{name}' not found.")
     
         with open(path) as f:
             src = f.read()
@@ -169,7 +174,9 @@ class Parser:
                 raise SyntaxError("main() not allowed in cPackages")
 
             self.funcs[fn] = TokenType.FLOAT
-
+        
+        self.cpackages.append(name)
+        
         return cPackage(name, funcs)
     
     def parsePackage(self) -> Package:
