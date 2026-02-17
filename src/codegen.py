@@ -69,11 +69,17 @@ class CodeGen:
     
     def mapType(self, t):
         return {
-            TokenType.VOID  : "void",
-            TokenType.INT   : "int",
-            TokenType.FLOAT : "float",
-            TokenType.BOOL  : "bool",
-            TokenType.STR  : "char*",
+            TokenType.VOID   : "void",
+            TokenType.INT    : "int",
+            TokenType.FLOAT  : "float",
+            TokenType.BOOL   : "bool",
+            TokenType.STR    : "char*",
+            
+            TokenType.VOIDA  : "void*",
+            TokenType.INTA   : "int*",
+            TokenType.FLOATA : "float*",
+            TokenType.BOOLA  : "bool*",
+            TokenType.STRA   : "char**",
         }[t]
     
     def genStmt(self, stmt):
@@ -99,6 +105,8 @@ class CodeGen:
             if isinstance(stmt.expr, Literal) and stmt.expr.typ == TokenType.STR:
                 safe = stmt.expr.value.replace("%", "%%")
                 self.emit(f'printf("{safe}");')
+            if isinstance(stmt.expr, Id):
+                self.emit(f'printf("%d", &{stmt.expr.var});')
             else:
                 self.emit(f'printf("{self.printPH(stmt.expr.typ)}", {self.genExpr(stmt.expr)});')
         
@@ -154,6 +162,9 @@ class CodeGen:
             args = ", ".join(self.genExpr(a) for a in expr.args)
             return f"{expr.name}({args})"
         
+        elif isinstance(expr, Id):
+            return f"&{expr.var}"
+
         raise Exception(f"Unknown expression: {expr}")
     
     def op(self, t):
@@ -174,8 +185,13 @@ class CodeGen:
     
     def printPH(self, t):
         return {
-            TokenType.INT   : "%d",
-            TokenType.FLOAT : "%f",
-            TokenType.STR   : "%s",
-            TokenType.BOOL  : "%d",
+            TokenType.INT    : "%d",
+            TokenType.FLOAT  : "%f",
+            TokenType.STR    : "%s",
+            TokenType.BOOL   : "%d",
+
+            TokenType.INTA   : "%d",
+            TokenType.FLOATA : "%d",
+            TokenType.STRA   : "%d",
+            TokenType.BOOLA  : "%d",
         }[t]

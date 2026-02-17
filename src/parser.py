@@ -318,9 +318,14 @@ class Parser:
     def parseVar(self) -> Var:
         typ = self.cur.type
         self.eat(typ)
-
-        name = self.cur.value
-        self.eat(TokenType.IDENT)
+        if self.cur.type == TokenType.IDENT:
+            name = self.cur.value
+            self.eat(TokenType.IDENT)
+        elif self.cur.type == TokenType.ASTERISK:
+            typ = TokenType.INTA
+            self.eat(TokenType.ASTERISK)
+            name = self.cur.value
+            self.eat(TokenType.IDENT)
 
         self.declare(name, typ)
 
@@ -476,7 +481,7 @@ class Parser:
         return node
     
     def parsePrimary(self):
-        if self.cur.type in (TokenType.INT, TokenType.FLOAT, TokenType.STR, TokenType.BOOL):
+        if self.cur.type in (TokenType.INT, TokenType.FLOAT, TokenType.STR, TokenType.BOOL, TokenType.INTA, TokenType.FLOATA, TokenType.STRA, TokenType.BOOLA):
             v = self.cur.value
             t = self.cur.type
             self.eat(self.cur.type)
@@ -491,6 +496,14 @@ class Parser:
 
             return Identifier(name, self.lookup(name))
         
+        if self.cur.type == TokenType.ID:
+            self.eat(TokenType.ID)
+            self.eat(TokenType.LPARA)
+            var = self.cur.value
+            self.eat(TokenType.IDENT)
+            self.eat(TokenType.RPARA)
+            return Id(var)
+        
         if self.cur.type == TokenType.LPARA:
             self.eat(TokenType.LPARA)
             e = self.parseExpr()
@@ -500,6 +513,9 @@ class Parser:
         raise Exception(f"Invalid expression: {self.cur.value}")
     
     def finishCall(self, name):
+        if name == 'id':
+            return self.id()
+
         if name not in self.funcs:
             raise Exception(f"Undefined function: {name}")
         self.eat(TokenType.LPARA)

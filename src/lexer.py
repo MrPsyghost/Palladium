@@ -110,6 +110,11 @@ class Lexer:
             'float'    : TokenType.FLOAT,
             'bool'     : TokenType.BOOL,
             'str'      : TokenType.STR,
+            'void*'    : TokenType.VOIDA,
+            'int*'     : TokenType.INTA,
+            'float*'   : TokenType.FLOATA,
+            'bool*'    : TokenType.BOOLA,
+            'str*'     : TokenType.STRA,
             'const'    : TokenType.CONST,
             'print'    : TokenType.PRINT,
             'fn'       : TokenType.FN,
@@ -122,6 +127,7 @@ class Lexer:
             'or'       : TokenType.OR,
             'while'    : TokenType.WHILE,
             # 'for'      : TokenType.FOR,
+            'id'      : TokenType.ID,
         }
 
         if s == 'true': return Token(TokenType.BOOL, '1')
