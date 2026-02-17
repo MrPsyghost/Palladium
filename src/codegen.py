@@ -107,6 +107,7 @@ class CodeGen:
                 self.emit(f'printf("{safe}");')
             else:
                 self.emit(f'printf("{self.printPH(stmt.expr.typ)}", {self.genExpr(stmt.expr)});')
+            # self.emit(f'fflush();')
         
         elif isinstance(stmt, Call):
             self.emit(f"{self.genExpr(stmt)};")

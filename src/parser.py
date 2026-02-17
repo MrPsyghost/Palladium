@@ -235,10 +235,22 @@ class Parser:
             if args.strip() and args.strip() != "void":
                 argc = len([a for a in args.split(",") if a.strip()])
 
-            if ret.strip().startswith("void"):
+            ret = ret.strip()
+
+            if ret.startswith("void"):
                 rettype = TokenType.VOID
-            else:
+            elif ret.startswith("int"):
+                rettype = TokenType.INT
+            elif ret.startswith("float"):
                 rettype = TokenType.FLOAT
+            elif ret.startswith("char"):
+                rettype = TokenType.STR
+            elif ret.startswith("char*"):
+                rettype = TokenType.STR
+            elif ret.startswith("bool"):
+                rettype = TokenType.BOOL
+            else:
+                raise Exception(f"Unsupported return type: {ret}")
 
             funcs[fname] = (rettype, argc)
             self.funcs[fname] = rettype
