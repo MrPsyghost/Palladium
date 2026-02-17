@@ -110,6 +110,7 @@ class Lexer:
             'float'    : TokenType.FLOAT,
             'bool'     : TokenType.BOOL,
             'str'      : TokenType.STR,
+            
             'void*'    : TokenType.VOIDA,
             'int*'     : TokenType.INTA,
             'float*'   : TokenType.FLOATA,

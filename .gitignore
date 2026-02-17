@@ -3,3 +3,4 @@ test.c
 test.exe
 installer/script.iss
 build/
+src/__pycache__
