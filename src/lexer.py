@@ -126,7 +126,7 @@ class Lexer:
             'and'      : TokenType.AND,
             'or'       : TokenType.OR,
             'while'    : TokenType.WHILE,
-            # 'for'      : TokenType.FOR,
+            'for'      : TokenType.FOR,
             'id'      : TokenType.ID,
         }
 
