@@ -496,14 +496,6 @@ class Parser:
 
             return Identifier(name, self.lookup(name))
         
-        if self.cur.type == TokenType.ID:
-            self.eat(TokenType.ID)
-            self.eat(TokenType.LPARA)
-            var = self.cur.value
-            self.eat(TokenType.IDENT)
-            self.eat(TokenType.RPARA)
-            return Id(var)
-        
         if self.cur.type == TokenType.LPARA:
             self.eat(TokenType.LPARA)
             e = self.parseExpr()

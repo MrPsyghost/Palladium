@@ -105,8 +105,6 @@ class CodeGen:
             if isinstance(stmt.expr, Literal) and stmt.expr.typ == TokenType.STR:
                 safe = stmt.expr.value.replace("%", "%%")
                 self.emit(f'printf("{safe}");')
-            if isinstance(stmt.expr, Id):
-                self.emit(f'printf("%d", &{stmt.expr.var});')
             else:
                 self.emit(f'printf("{self.printPH(stmt.expr.typ)}", {self.genExpr(stmt.expr)});')
         
@@ -161,9 +159,6 @@ class CodeGen:
         elif isinstance(expr, Call):
             args = ", ".join(self.genExpr(a) for a in expr.args)
             return f"{expr.name}({args})"
-        
-        elif isinstance(expr, Id):
-            return f"&{expr.var}"
 
         raise Exception(f"Unknown expression: {expr}")
     

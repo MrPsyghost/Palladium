@@ -221,13 +221,6 @@ class For:
     def __repr__(self):
         return f"For({self.var}, {self.start}, {self.stop}, {self.step}, {self.body})"
 
-class Id:
-    def __init__(self, var):
-        self.var = var
-    
-    def __repr__(self):
-        return f"Id({self.var})"
-
 class Program:
     def __init__(self, packages: list[Package], imports: list[Import], cpackages: list[cPackage], cimports: list[cImport], funcs: list[Function]):
         self.packages = packages

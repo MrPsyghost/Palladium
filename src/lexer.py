@@ -127,7 +127,6 @@ class Lexer:
             'or'       : TokenType.OR,
             'while'    : TokenType.WHILE,
             'for'      : TokenType.FOR,
-            'id'      : TokenType.ID,
         }
 
         if s == 'true': return Token(TokenType.BOOL, '1')
